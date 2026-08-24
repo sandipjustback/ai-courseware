@@ -64,6 +64,13 @@ export default function ModuleView({ slug, doneKeys, onToggle }) {
         </section>
       )}
 
+      {mod.example && (
+        <section>
+          <h3>Example (Node.js)</h3>
+          <pre className="code-block"><code>{mod.example}</code></pre>
+        </section>
+      )}
+
       {objectives.length > 0 && (
         <section>
           <h3>Learning objectives</h3>

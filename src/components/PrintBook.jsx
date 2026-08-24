@@ -46,6 +46,7 @@ export default function PrintBook({ book }) {
           {ch.tagline && <p className="pb-tagline">{ch.tagline}</p>}
           {ch.why && <p className="pb-why"><strong>Why it matters:</strong> {ch.why}</p>}
           {ch.content && renderBlocks(ch.content)}
+          {ch.example && <pre className="code-block"><code>{ch.example}</code></pre>}
           {ch.objectives && ch.objectives.length > 0 && (
             <>
               <h3>Learning objectives</h3>

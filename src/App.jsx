@@ -136,7 +136,7 @@ export default function App() {
       chapters: mods.map((m) => ({
         label: m.section || null,
         title: m.order + '. ' + m.title,
-        tagline: m.tagline, why: m.whyItMatters, content: m.content,
+        tagline: m.tagline, why: m.whyItMatters, content: m.content, example: m.example,
         objectives: m.objectives, resources: m.resources, problems: m.problems,
       })),
     };

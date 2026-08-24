@@ -274,4 +274,9 @@ input[type='checkbox'] { width: 16px; height: 16px; accent-color: var(--green); 
   .pb-q { font-weight: 700; margin-top: 4mm; }
   .pb-qa { page-break-inside: avoid; margin-bottom: 4mm; }
   .pb-hint { font-size: 9.5pt; color: #666; }
+  .print-book .code-block { background: #f4f6fb; border: 1px solid #ddd; border-radius: 6px; padding: 8px 10px; overflow-x: auto; margin: 3mm 0; }
+  .print-book .code-block code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 8.5pt; white-space: pre; color: #111; }
 }
+
+.code-block { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; overflow-x: auto; margin: 4px 0 14px; }
+.code-block code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.55; color: var(--text); white-space: pre; }
