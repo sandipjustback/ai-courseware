@@ -11,6 +11,7 @@ import { algorithmsModules } from './data/algorithms.js';
 import { aiCertModules, cloudCertModules } from './data/certs.js';
 import { roadmapModules } from './data/roadmap.js';
 import { EXAMPLES } from './data/examples.js';
+import { backendArchModules } from './data/backendArch.js';
 import { prep1Modules } from './data/prep1.js';
 
 const allModules = [
@@ -21,6 +22,7 @@ const allModules = [
   ...aiCertModules,
   ...cloudCertModules,
   ...roadmapModules,
+  ...backendArchModules,
 ].map((m) => (EXAMPLES[m.slug] ? { ...m, example: EXAMPLES[m.slug] } : m));
 const allQanda = [...qandaQuestions, ...architectQuestions, ...techleadQuestions];
 const allRoleResources = [...architectResources, ...techleadResources];

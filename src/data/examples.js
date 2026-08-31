@@ -602,4 +602,375 @@ const db = (readOnly) => (readOnly ? replica : primary);
 const getOrders  = (userId) => db(true).query('SELECT * FROM orders WHERE user_id = $1', [userId]);
 const createOrder = (o)     => db(false).query('INSERT INTO orders (user_id, total) VALUES ($1, $2)', [o.userId, o.total]);
 // Read-after-write: read from the PRIMARY for a few seconds to dodge replica lag.`,
+
+  // ---------------- Backend & Cloud Architect course ----------------
+  'be-node-ts': `// TypeScript backend: validate untrusted input at the boundary, keep the
+// domain pure, and inject the data layer so the service is unit-testable.
+import { z } from 'zod';
+
+// Runtime schema doubles as the compile-time type.
+const CreateUser = z.object({ email: z.string().email(), age: z.number().int().min(0) });
+type CreateUser = z.infer<typeof CreateUser>;
+
+interface UserRepo { save(u: CreateUser): Promise<{ id: string }>; }
+
+class UserService {
+  constructor(private readonly repo: UserRepo) {}          // dependency injection
+  async register(raw: unknown) {
+    const input = CreateUser.parse(raw);                   // throws on bad input at the edge
+    return this.repo.save(input);                          // domain logic stays framework-free
+  }
+}
+
+// Wire concrete adapter at the boundary; swap it for a fake in tests.
+const svc = new UserService({ save: async (u) => ({ id: 'u_' + u.email }) });
+svc.register({ email: 'a@b.com', age: 30 }).then((r) => console.log(r.id));`,
+
+  'be-rest-api': `// Idempotent POST: a retried request with the same Idempotency-Key must not
+// create a second order. Return correct status codes.
+import express from 'express';
+const app = express();
+app.use(express.json());
+
+const seen = new Map(); // key -> cached response (use Redis in production)
+
+app.post('/orders', async (req, res) => {
+  const key = req.header('Idempotency-Key');
+  if (!key) return res.status(400).json({ error: 'Idempotency-Key required' });
+  if (seen.has(key)) return res.status(200).json(seen.get(key)); // safe replay
+
+  const order = { id: 'ord_' + Date.now(), items: req.body.items };
+  seen.set(key, order);
+  return res.status(201).location('/orders/' + order.id).json(order);
+});
+
+app.listen(3000);`,
+
+  'be-auth': `// JWT verification middleware + role-based authorization, enforced server-side.
+import jwt from 'jsonwebtoken';
+
+function authenticate(req, res, next) {
+  const header = req.header('Authorization') || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7) : null;
+  if (!token) return res.status(401).json({ error: 'missing token' });
+  try {
+    // Pin the algorithm and check issuer/audience — never trust the header's alg.
+    req.user = jwt.verify(token, process.env.JWT_PUBLIC_KEY, {
+      algorithms: ['RS256'], issuer: 'auth.example.com', audience: 'api',
+    });
+    next();
+  } catch {
+    return res.status(401).json({ error: 'invalid token' });
+  }
+}
+
+const requireRole = (role) => (req, res, next) =>
+  req.user.roles?.includes(role) ? next() : res.status(403).json({ error: 'forbidden' });
+
+// app.delete('/users/:id', authenticate, requireRole('admin'), handler);`,
+
+  'be-async': `// Bounded concurrency + a timeout on every outbound call.
+// Fetch N urls, at most 5 in flight, each capped at 2s — never unbounded.
+function withTimeout(promise, ms) {
+  return Promise.race([
+    promise,
+    new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms)),
+  ]);
+}
+
+async function mapLimit(items, limit, fn) {
+  const results = []; const queue = [...items.entries()];
+  const workers = Array.from({ length: limit }, async () => {
+    for (;;) {
+      const next = queue.shift();
+      if (!next) return;
+      const [i, item] = next;
+      results[i] = await fn(item);
+    }
+  });
+  await Promise.all(workers);
+  return results;
+}
+
+const urls = ['/a', '/b', '/c', '/d'];
+mapLimit(urls, 5, (u) => withTimeout(fetch(u).then((r) => r.status), 2000))
+  .then((codes) => console.log(codes));`,
+
+  'be-data': `// Cache-aside with Redis + a lock to prevent a cache stampede on a hot key.
+import Redis from 'ioredis';
+const redis = new Redis();
+
+async function getProduct(id, loadFromDb) {
+  const cacheKey = 'product:' + id;
+  const hit = await redis.get(cacheKey);
+  if (hit) return JSON.parse(hit);
+
+  // Only one caller rebuilds the entry; others briefly wait, avoiding a herd.
+  const lockKey = 'lock:' + cacheKey;
+  const gotLock = await redis.set(lockKey, '1', 'NX', 'EX', 5);
+  if (!gotLock) {
+    await new Promise((r) => setTimeout(r, 50));
+    return getProduct(id, loadFromDb);
+  }
+  try {
+    const row = await loadFromDb(id);
+    // Jittered TTL so entries do not all expire at the same instant.
+    await redis.set(cacheKey, JSON.stringify(row), 'EX', 300 + Math.floor(Math.random() * 60));
+    return row;
+  } finally {
+    await redis.del(lockKey);
+  }
+}`,
+
+  'be-security': `// Secure coding: parameterized query (no SQL injection), slow password hash,
+// and hardened HTTP headers.
+import bcrypt from 'bcrypt';
+import helmet from 'helmet';
+import express from 'express';
+
+const app = express();
+app.use(helmet());          // sane security headers: CSP, HSTS, no-sniff, etc.
+app.use(express.json());
+
+// NEVER build SQL by string concatenation — always pass values as parameters.
+const findUser = (db, email) =>
+  db.query('SELECT id, pw_hash FROM users WHERE email = $1', [email]);
+
+app.post('/login', async (req, res) => {
+  const { rows } = await findUser(req.db, req.body.email);
+  const user = rows[0];
+  // Compare against a salted bcrypt hash; constant-time, slow by design.
+  const ok = user && (await bcrypt.compare(req.body.password, user.pw_hash));
+  if (!ok) return res.status(401).json({ error: 'invalid credentials' });
+  return res.json({ token: '<issue JWT here>' });
+});`,
+
+  'aws-compute': `// AWS Lambda (TypeScript) behind API Gateway — stateless, event-driven.
+// State lives outside the function; the handler just transforms request to response.
+import type { APIGatewayProxyHandlerV2 } from 'aws-lambda';
+
+export const handler: APIGatewayProxyHandlerV2 = async (event) => {
+  const id = event.pathParameters?.id;
+  if (!id) return { statusCode: 400, body: JSON.stringify({ error: 'id required' }) };
+
+  // ... fetch from DynamoDB/RDS using the function's IAM execution role ...
+  const order = { id, status: 'CONFIRMED' };
+
+  return {
+    statusCode: 200,
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(order),
+  };
+};
+// Cold starts: keep the deployment small and use provisioned concurrency for
+// latency-sensitive paths; orchestrate multi-step flows with Step Functions.`,
+
+  'aws-data': `// DynamoDB (single-table, access-pattern-driven) + a presigned S3 URL.
+import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
+import { DynamoDBDocumentClient, QueryCommand } from '@aws-sdk/lib-dynamodb';
+import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+
+const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}));
+const s3 = new S3Client({});
+
+// Query by partition key (all orders for one customer), newest first.
+async function ordersForCustomer(customerId) {
+  const out = await ddb.send(new QueryCommand({
+    TableName: 'AppTable',
+    KeyConditionExpression: 'pk = :pk AND begins_with(sk, :o)',
+    ExpressionAttributeValues: { ':pk': 'CUST#' + customerId, ':o': 'ORDER#' },
+    ScanIndexForward: false,
+  }));
+  return out.Items;
+}
+
+// Hand the client a time-limited URL instead of proxying the file through your API.
+const downloadUrl = (key) =>
+  getSignedUrl(s3, new GetObjectCommand({ Bucket: 'invoices', Key: key }), { expiresIn: 300 });`,
+
+  'aws-secops': `// Fetch a secret from AWS Secrets Manager at runtime using the IAM role —
+// never hard-code credentials or bake them into the image. Cache to cut calls.
+import { SecretsManagerClient, GetSecretValueCommand } from '@aws-sdk/client-secrets-manager';
+
+const client = new SecretsManagerClient({});
+const cache = new Map(); // name -> { value, expires }
+
+export async function getSecret(name) {
+  const cached = cache.get(name);
+  if (cached && cached.expires > Date.now()) return cached.value;
+
+  const out = await client.send(new GetSecretValueCommand({ SecretId: name }));
+  const value = JSON.parse(out.SecretString);
+  cache.set(name, { value, expires: Date.now() + 5 * 60_000 }); // 5-min TTL
+  return value;
+}
+
+// const { username, password } = await getSecret('prod/rds/credentials');
+// Secrets Manager rotates the underlying secret on a schedule; the cache TTL
+// bounds how long you keep a stale copy.`,
+
+  'kafka-core': `// Kafka with kafkajs: a keyed producer (per-key ordering) and a consumer group
+// that commits offsets only AFTER successful processing (at-least-once).
+import { Kafka } from 'kafkajs';
+const kafka = new Kafka({ clientId: 'orders', brokers: ['localhost:9092'] });
+
+const producer = kafka.producer();
+async function publish(order) {
+  await producer.connect();
+  // key = customerId => all of one customer's events land on the same partition,
+  // preserving their relative order.
+  await producer.send({
+    topic: 'orders',
+    messages: [{ key: order.customerId, value: JSON.stringify(order) }],
+    acks: -1, // wait for all in-sync replicas: durability over latency
+  });
+}
+
+const consumer = kafka.consumer({ groupId: 'billing' }); // max parallelism = partition count
+async function consume() {
+  await consumer.connect();
+  await consumer.subscribe({ topic: 'orders', fromBeginning: false });
+  await consumer.run({
+    autoCommit: false,
+    eachMessage: async ({ topic, partition, message }) => {
+      await handle(JSON.parse(message.value.toString()));   // process first...
+      await consumer.commitOffsets([                        // ...then commit
+        { topic, partition, offset: (Number(message.offset) + 1).toString() },
+      ]);
+    },
+  });
+}
+async function handle(order) { /* ... */ }`,
+
+  'kafka-eda': `// At-least-once delivery means duplicates: make the consumer idempotent, and
+// route poison messages to a dead-letter topic instead of blocking the partition.
+import { Kafka } from 'kafkajs';
+const kafka = new Kafka({ clientId: 'fulfil', brokers: ['localhost:9092'] });
+const consumer = kafka.consumer({ groupId: 'fulfilment' });
+const dlq = kafka.producer();
+const processed = new Set(); // back this with Redis/DB in production
+
+async function run() {
+  await consumer.connect(); await dlq.connect();
+  await consumer.subscribe({ topic: 'orders' });
+  await consumer.run({
+    eachMessage: async ({ message }) => {
+      const event = JSON.parse(message.value.toString());
+      if (processed.has(event.id)) return;          // dedupe: skip replays
+      try {
+        await fulfil(event);
+        processed.add(event.id);
+      } catch (err) {
+        // Do not crash-loop the partition; park the bad message for later.
+        await dlq.send({ topic: 'orders.DLQ', messages: [{ value: message.value }] });
+      }
+    },
+  });
+}
+async function fulfil(event) { /* ... */ }`,
+
+  'arch-microservices': `// Every remote call needs a timeout, bounded retries with backoff+jitter, and a
+// circuit breaker so a failing dependency fails fast instead of cascading.
+class CircuitBreaker {
+  constructor(fn, { threshold = 5, cooldownMs = 10_000 } = {}) {
+    this.fn = fn; this.threshold = threshold; this.cooldownMs = cooldownMs;
+    this.failures = 0; this.openedAt = 0;
+  }
+  async call(...args) {
+    if (this.failures >= this.threshold && Date.now() - this.openedAt < this.cooldownMs) {
+      throw new Error('circuit open'); // fail fast, give the dependency room to recover
+    }
+    try {
+      const out = await this.fn(...args);
+      this.failures = 0;               // success closes the circuit
+      return out;
+    } catch (err) {
+      if (++this.failures >= this.threshold) this.openedAt = Date.now();
+      throw err;
+    }
+  }
+}
+
+async function retry(fn, tries = 3) {
+  for (let i = 0; i < tries; i++) {
+    try { return await fn(); }
+    catch (e) {
+      if (i === tries - 1) throw e;
+      const backoff = 2 ** i * 100;
+      await new Promise((r) => setTimeout(r, backoff + Math.random() * 100)); // jitter
+    }
+  }
+}`,
+
+  'arch-solid': `// Dependency Inversion + Strategy: the domain depends on an interface (port),
+// and concrete adapters/strategies are injected — swap them without editing core.
+interface PaymentGateway { charge(cents: number, token: string): Promise<string>; }
+
+// Two interchangeable strategies implementing the same port.
+class StripeGateway implements PaymentGateway {
+  async charge(cents: number) { return 'stripe_' + cents; }
+}
+class RazorpayGateway implements PaymentGateway {
+  async charge(cents: number) { return 'rzp_' + cents; }
+}
+
+class Checkout {
+  constructor(private readonly gateway: PaymentGateway) {} // depends on abstraction
+  pay(cents: number, token: string) { return this.gateway.charge(cents, token); }
+}
+
+// Composition root chooses the concrete implementation; Checkout never changes.
+const checkout = new Checkout(new StripeGateway());
+checkout.pay(4999, 'tok_123').then(console.log);`,
+
+  'arch-resilience': `// Bulkhead (a semaphore capping concurrency to one dependency) + graceful
+// degradation: serve a stale/fallback value instead of a hard error.
+class Bulkhead {
+  constructor(max) { this.max = max; this.active = 0; this.queue = []; }
+  async run(fn) {
+    if (this.active >= this.max) await new Promise((r) => this.queue.push(r));
+    this.active++;
+    try { return await fn(); }
+    finally {
+      this.active--;
+      const next = this.queue.shift();
+      if (next) next();
+    }
+  }
+}
+
+const recoBulkhead = new Bulkhead(10); // recommendations can use at most 10 slots
+
+async function getRecommendations(userId, cache) {
+  try {
+    return await recoBulkhead.run(() => callRecoService(userId));
+  } catch {
+    // Degrade gracefully: last-known-good beats an error page.
+    return cache.get('reco:' + userId) || [];
+  }
+}
+async function callRecoService(userId) { /* ... */ }`,
+
+  'eng-observability': `// Propagate a correlation id across every log line and downstream call, so one
+// request can be reconstructed end-to-end through a distributed system.
+import { randomUUID } from 'crypto';
+
+function correlation(req, res, next) {
+  req.correlationId = req.header('x-correlation-id') || randomUUID();
+  res.setHeader('x-correlation-id', req.correlationId);
+  next();
+}
+
+// Structured (JSON) logs are queryable; always include the correlation id + service.
+const log = (correlationId, level, msg, extra = {}) =>
+  console.log(JSON.stringify({ ts: new Date().toISOString(), level, service: 'orders', correlationId, msg, ...extra }));
+
+async function handler(req, res) {
+  log(req.correlationId, 'info', 'creating order', { userId: req.user?.id });
+  // Forward the id so the trace continues in the next service.
+  await fetch('http://billing/charge', { headers: { 'x-correlation-id': req.correlationId } });
+  res.json({ ok: true });
+}
+// In production, emit metrics + traces via OpenTelemetry to your APM backend.`,
 };
