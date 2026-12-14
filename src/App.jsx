@@ -83,12 +83,45 @@ const CATALOG = [
 
 const MODULE_COURSE_IDS = CATALOG.filter((c) => c.kind === 'modules').map((c) => c.id);
 
+// Hash-based routing: each view is mirrored in the URL (#/course/<id>, ...),
+// so the browser Back/Forward buttons, refresh and shared links all work.
+const routeToHash = (r) => {
+  if (r.view === 'course') return `#/course/${r.id}`;
+  if (r.view === 'lesson') return `#/lesson/${r.backId}/${r.slug}`;
+  if (r.view === 'role') return `#/role/${r.roleId}`;
+  if (r.view === 'qanda') return '#/qanda';
+  return '#/';
+};
+
+const hashToRoute = (hash) => {
+  const [view, a, b] = hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
+  const isCourse = (id) => CATALOG.some((c) => c.kind === 'modules' && c.id === id);
+  if (view === 'course' && isCourse(a)) return { view: 'course', id: a };
+  if (view === 'lesson' && isCourse(a) && b) return { view: 'lesson', backId: a, slug: b };
+  if (view === 'role' && ROLES[a]) return { view: 'role', roleId: a };
+  if (view === 'qanda') return { view: 'qanda' };
+  return { view: 'home' };
+};
+
 export default function App() {
   const [courseModules, setCourseModules] = useState({});
   const [questionCount, setQuestionCount] = useState(0);
   const [roleCounts, setRoleCounts] = useState({});
   const [doneKeys, setDoneKeys] = useState(new Set());
-  const [route, setRoute] = useState({ view: 'home' });
+  const [route, setRouteState] = useState(() => hashToRoute(window.location.hash));
+  // Navigating pushes a history entry; the hashchange listener updates state,
+  // so in-app links and the browser Back/Forward buttons share one path.
+  const setRoute = (r) => {
+    const hash = routeToHash(r);
+    if (window.location.hash !== hash) window.location.hash = hash;
+    else setRouteState(r);
+  };
+
+  useEffect(() => {
+    const onHash = () => { setRouteState(hashToRoute(window.location.hash)); window.scrollTo(0, 0); };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [printBook, setPrintBook] = useState(null);
