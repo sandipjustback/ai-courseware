@@ -15,6 +15,9 @@ const PRIORITY_LABELS = {
 };
 
 const COURSE_TILES = [
+  { id: 'vertex-prep', kind: 'modules', title: 'Vertex · Principal Engineer Prep', subtitle: 'Tax-Tech SaaS · AI You Can Trust · 3-Day Plan',
+    blurb: 'A targeted interview-prep course for the Vertex Principal Software Engineer role: company and indirect-tax primer, the JD decoded, 2-minute pitch, STAR story bank, screening follow-ups, system designs (tax engine, e-invoicing), AI in high-trust domains, multi-tenancy, Java/.NET concurrency, platform refresh, question bank, coding drills and a 3-day schedule.',
+    accent: 'green', emoji: '🧾', pill: '16 topics' },
   { id: 'roadmap', kind: 'modules', title: 'AI Architect Roadmap', subtitle: 'Plan to a lead AI-Architect role at a top MNC',
     blurb: 'A phased ~9-month plan — GenAI depth, architecture mastery, certifications, visible impact, thought leadership, and a targeted search — with completion times, wired to the courses in this app.',
     accent: 'p1', emoji: '🗺️', pill: 'Plan · ~9 mo' },

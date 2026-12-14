@@ -6,6 +6,7 @@ It's a **pure static single-page app** — no backend, no database. All content 
 
 ## Contents
 
+- **Course · Vertex Principal Engineer Prep** — 16 lessons: company & indirect-tax primer, JD decoded, pitch, STAR stories, screening follow-ups, tax-engine & e-invoicing designs, AI in high-trust domains, Java/.NET concurrency, question bank, coding drills, 3-day schedule.
 - **Track 1–3 — Agentic AI Core → Applied Architecture** — 9 modules (LangGraph, GraphRAG, agent memory, evals, RAG, MCP, iPaaS, capstone).
 - **Q&A Bank** — 50 concept/scenario/behavioral questions with answers.
 - **Roles — Software Architect** — a study track + Q&A across the dimensions a senior architect interview assesses.

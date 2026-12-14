@@ -16,6 +16,7 @@ import { emArchModules } from './data/emArch.js';
 import { aiEngineerModules } from './data/aiEngineer.js';
 import { seniorArchModules } from './data/seniorArch.js';
 import { prep1Modules } from './data/prep1.js';
+import { vertexPrepModules } from './data/vertexPrep.js';
 
 const allModules = [
   ...aiModules, ...systemDesignModules, ...lowLevelDesignModules,
@@ -29,6 +30,7 @@ const allModules = [
   ...emArchModules,
   ...aiEngineerModules,
   ...seniorArchModules,
+  ...vertexPrepModules,
 ].map((m) => (EXAMPLES[m.slug] ? { ...m, example: EXAMPLES[m.slug] } : m));
 const allQanda = [...qandaQuestions, ...architectQuestions, ...techleadQuestions];
 const allRoleResources = [...architectResources, ...techleadResources];
