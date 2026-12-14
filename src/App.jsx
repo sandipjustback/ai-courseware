@@ -6,6 +6,7 @@ import RoleView from './components/RoleView.jsx';
 import CourseCatalog from './components/CourseCatalog.jsx';
 import CourseDetail from './components/CourseDetail.jsx';
 import PrintBook from './components/PrintBook.jsx';
+import RecordStudio from './components/RecordStudio.jsx';
 import { ROLES, ROLE_IDS } from './roles.js';
 
 const PRIORITY_LABELS = {
@@ -90,6 +91,7 @@ const routeToHash = (r) => {
   if (r.view === 'lesson') return `#/lesson/${r.backId}/${r.slug}`;
   if (r.view === 'role') return `#/role/${r.roleId}`;
   if (r.view === 'qanda') return '#/qanda';
+  if (r.view === 'record') return r.fromSlug ? `#/record/${r.fromSlug}` : '#/record';
   return '#/';
 };
 
@@ -100,6 +102,7 @@ const hashToRoute = (hash) => {
   if (view === 'lesson' && isCourse(a) && b) return { view: 'lesson', backId: a, slug: b };
   if (view === 'role' && ROLES[a]) return { view: 'role', roleId: a };
   if (view === 'qanda') return { view: 'qanda' };
+  if (view === 'record') return a ? { view: 'record', fromSlug: a } : { view: 'record' };
   return { view: 'home' };
 };
 
@@ -281,6 +284,7 @@ export default function App() {
   const crumb = () => {
     if (route.view === 'home') return null;
     if (route.view === 'qanda') return <span className="crumb"><span className="sep">/</span><span className="current">Q&A Bank</span></span>;
+    if (route.view === 'record') return <span className="crumb"><span className="sep">/</span><span className="current">Practice Studio</span></span>;
     if (route.view === 'role') return <span className="crumb"><span className="sep">/</span><span className="current">{ROLES[route.roleId].title}</span></span>;
     if (route.view === 'course') return <span className="crumb"><span className="sep">/</span><span className="current">{catalogById(route.id).title}</span></span>;
     if (route.view === 'lesson') {
@@ -328,6 +332,14 @@ export default function App() {
         {node}
       </div>
     );
+    if (route.view === 'record') {
+      return (
+        <div className="reading wide">
+          <button className="back-link" onClick={() => window.history.back()}>← Back</button>
+          <RecordStudio key={route.fromSlug || 'free'} fromSlug={route.fromSlug} />
+        </div>
+      );
+    }
     if (route.view === 'qanda') return wrap(<QandaView doneKeys={doneKeys} onToggle={toggleItem} />);
     if (route.view === 'role') return wrap(<RoleView role={route.roleId} config={ROLES[route.roleId]} doneKeys={doneKeys} onToggle={toggleItem} />);
     return null;
@@ -341,6 +353,12 @@ export default function App() {
         {crumb()}
         <div className="topbar-spacer" />
         {canPdf && <button className="topbar-pdf" onClick={downloadPdf} title="Download as PDF (book with links)">⬇ PDF</button>}
+        {route.view !== 'record' && (
+          <button className="topbar-record" title="Record yourself answering — opens the Practice Studio"
+            onClick={() => setRoute(route.view === 'lesson' ? { view: 'record', fromSlug: route.slug } : { view: 'record' })}>
+            🎥 Record
+          </button>
+        )}
         <button className="topbar-reset" onClick={resetAll}>Reset progress</button>
       </header>
       <div className="app-body">{body()}</div>
