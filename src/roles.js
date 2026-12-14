@@ -3,6 +3,29 @@
 // resources (role=<id>) and Q&A (track=<id>).
 
 export const ROLES = {
+  vertex: {
+    id: 'vertex',
+    title: 'Vertex · Principal Engineer Q&A',
+    subtitle: 'Interview Q&A bank',
+    badge: 'Vertex Q&A',
+    badgeColor: 3,
+    accent: 'green',
+    emoji: '🎤',
+    blurb: '47 likely Vertex interview questions with model answers in your own voice: fit, ownership, system design, AI in products, multi-tenancy and security, hands-on engineering, platform, leadership and the tax domain.',
+    tagline: 'Q&A bank for the Vertex Principal Software Engineer role. Answers draw on your real work (Darwinbox platform, Spotlight, the AI diagnostics engine, the PII framework, FinOps) and are written to be said out loud. Pair with the Vertex prep course and practise them in the Practice Studio (🎥 Record).',
+    dimensions: [
+      ['Motivation & Fit', 'Why Vertex, why now, and what a principal engineer does.'],
+      ['Ownership & Production', 'Owning products end to end, incidents, modernisation without breaking customers.'],
+      ['System Design & Architecture', 'Tax engine, e-invoicing, effective dating, data scale, consistency, APIs, DR.'],
+      ['AI in Products', 'Taking AI to trusted production; where AI belongs and where deterministic software must stay.'],
+      ['Multi-Tenancy, Security & Compliance', 'Tenant isolation, tenancy models, encryption and auditability.'],
+      ['Hands-on Engineering', 'Java/.NET bridge, concurrency, low-level design, production debugging.'],
+      ['Platform, DevOps & Data', 'Deployments, CI/CD, observability, Terraform, Snowflake and pipelines.'],
+      ['Leadership & Influence', 'Direction across teams, disagreement, mentoring seniors, decisions under uncertainty.'],
+      ['Tax & Compliance Domain', 'Indirect tax determination, CTC e-invoicing, new mandates, and the no-tax-experience question.'],
+    ],
+    intro: 'How to use it: open a question, say your answer out loud before reading the model answer, then compare. Replace placeholders such as your own SEV-1 story with real details. Tick each question once you can answer it in 60 to 120 seconds without notes.',
+  },
   architect: {
     id: 'architect',
     title: 'Software Architect',

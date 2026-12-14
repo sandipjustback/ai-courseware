@@ -17,6 +17,7 @@ import { aiEngineerModules } from './data/aiEngineer.js';
 import { seniorArchModules } from './data/seniorArch.js';
 import { prep1Modules } from './data/prep1.js';
 import { vertexPrepModules } from './data/vertexPrep.js';
+import { vertexResources, vertexQuestions } from './data/vertexQanda.js';
 
 const allModules = [
   ...aiModules, ...systemDesignModules, ...lowLevelDesignModules,
@@ -32,8 +33,8 @@ const allModules = [
   ...seniorArchModules,
   ...vertexPrepModules,
 ].map((m) => (EXAMPLES[m.slug] ? { ...m, example: EXAMPLES[m.slug] } : m));
-const allQanda = [...qandaQuestions, ...architectQuestions, ...techleadQuestions];
-const allRoleResources = [...architectResources, ...techleadResources];
+const allQanda = [...qandaQuestions, ...architectQuestions, ...techleadQuestions, ...vertexQuestions];
+const allRoleResources = [...architectResources, ...techleadResources, ...vertexResources];
 
 const PROGRESS_KEY = 'ai-courseware:progress';
 

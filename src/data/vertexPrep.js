@@ -588,7 +588,7 @@ Snowflake basics (to map from Fabric and Redshift): storage separated from compu
   { ...PR, slug: 'vx-question-bank', order: 14,
     title: 'Likely Question Bank (30) with Answer Cues',
     tagline: `Rapid-fire practice: answer each out loud in 60–120 seconds.`,
-    whyItMatters: `Practising retrieval out loud is what makes answers fluent on the day. The cues point to the story or lesson to use, so you never start from a blank page.`,
+    whyItMatters: `Practising retrieval out loud is what makes answers fluent on the day. The cues point to the story or lesson to use, so you never start from a blank page. For full model answers to 47 questions, open the "Vertex · Principal Engineer Q&A" tile on the home page.`,
     content: `Motivation and fit:
 
 - Why Vertex? → a high-trust domain at global scale, the AI-first platform (Sōl, agents), the mission of trust. (Lesson 1)
